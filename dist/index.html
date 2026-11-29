@@ -14,7 +14,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>四级训练工作台</title>
-<script>window.__VER__="20261128150850";</script>
+<script>window.__VER__="20261129054409";</script>
 <style>/*
 Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)
 
@@ -2722,6 +2722,7 @@ window.lookup = lookup;
   /* ================= 状态 ================= */
   let view = 'desk';
   let sess = null;
+  let listeningPlayer = null;
   let setup = { mode: 'smart', size: 10 };
   let curPid = null;
   let writeSel = null;
@@ -3167,14 +3168,14 @@ window.lookup = lookup;
       h += '<div class="pgrid2">' + Object.values(MOCKS).map(P => {
         const st = paperStat(P.k);
         const last = st.rec;
-        return '<div class="pcard" onclick="DESK.startPaper(\'' + P.k + '\')">' +
+        return '<div class="pcard" onclick="DESK.' + (st.draft ? 'resumePaper' : 'startPaper') + '(\'' + P.k + '\')">' +
           '<div class="row"><b style="font-size:14.5px">' + esc(P.label) + '</b><span class="grow"></span>' +
           (st.draft ? '<span class="chip amber">有未交的卷</span>' : last ? '<span class="chip">上次 ' + last.right + '/' + last.total + '</span>' : '<span class="chip">未做</span>') + '</div>' +
           '<div class="small dim" style="margin-top:4px">' + esc(P.sub || '') + '</div>' +
           '<div class="small" style="margin-top:10px">' + st.qs.length + ' 题 · 已做 ' + st.done + '/' + st.total + ' 题</div>' +
           '<div class="row" style="margin-top:12px">' +
           (st.draft ? '<button class="btn sm pri" onclick="event.stopPropagation();DESK.resumePaper(\'' + P.k + '\')">继续做</button>' : '') +
-          '<button class="btn sm ' + (st.draft ? 'ghost' : 'pri') + '" onclick="event.stopPropagation();DESK.startPaper(\'' + P.k + '\')">' + (last ? '重做' : '开始') + '</button>' +
+          '<button class="btn sm ' + (st.draft ? 'ghost' : 'pri') + '" onclick="event.stopPropagation();DESK.startPaper(\'' + P.k + '\')">' + (st.draft ? '重新开始' : last ? '重做' : '开始') + '</button>' +
           '</div></div>';
       }).join('') + '</div>';
       return h;
@@ -3195,7 +3196,7 @@ window.lookup = lookup;
         const st = paperStat(k);
         const last = st.rec;
         const pct = last && last.total ? Math.round(last.right / last.total * 100) : null;
-        h += '<div class="prow" onclick="DESK.startPaper(\'' + k + '\')">' +
+        h += '<div class="prow" onclick="DESK.' + (st.draft ? 'resumePaper' : 'startPaper') + '(\'' + k + '\')">' +
           '<div class="pbadge">' + (P.s === '12' ? '12月' : P.s + '月') + '</div>' +
           '<div class="grow" style="min-width:0"><div class="row"><b>' + esc(P.label.replace(/^\d{4}年/, '').replace(/^\d{1,2}月\s*/, '')) + '</b>' +
           (st.qs.some(q => q.k === 'L') ? '' : '<span class="chip">无听力</span>') +
@@ -3204,7 +3205,7 @@ window.lookup = lookup;
           (last ? ' · 上次 ' + last.right + '/' + last.total + '（' + pct + '%）· ' + last.date : '') + '</div></div>' +
           '<div class="pacts">' +
           (st.draft ? '<button class="btn sm pri" onclick="event.stopPropagation();DESK.resumePaper(\'' + k + '\')">继续</button>' : '') +
-          '<button class="btn sm ghost" onclick="event.stopPropagation();DESK.startPaper(\'' + k + '\')">' + (last ? '重做' : '开始') + '</button>' +
+          '<button class="btn sm ghost" onclick="event.stopPropagation();DESK.startPaper(\'' + k + '\')">' + (st.draft ? '重新开始' : last ? '重做' : '开始') + '</button>' +
           '</div></div>';
       });
       h += '</div></div>';
@@ -3224,16 +3225,19 @@ window.lookup = lookup;
     const qs = paperQs(key);
     if (!qs.length) return toast('这套卷没有题目');
     const draft = (S.paperDraft || {})[key];
+    if (draft && !resume && !confirm('这套卷还有未交的答卷。重新开始会替换它，确定继续？')) return;
     const use = resume && draft ? draft : null;
     sess = {
       mode: 'paper', exam: true, paperKey: key, src: MOCKS[key] ? 'mock' : 'real',
       ids: qs.map(q => q.id),
-      i: use ? Math.min(use.i || 0, qs.length - 1) : 0,
+      i: use ? Math.max(0, Math.min(use.i || 0, qs.length - 1)) : 0,
       ans: use ? Object.assign({}, use.ans) : {},
       text: use ? Object.assign({}, use.text) : {},
       cause: {}, right: 0, done: false, size: qs.length,
       t0: use && use.t0 ? use.t0 : Date.now(), lastTs: Date.now(),
     };
+    showCard = false;
+    saveDraft();
     view = 'run'; render(); window.scrollTo(0, 0);
   }
   function saveDraft() {
@@ -3242,6 +3246,13 @@ window.lookup = lookup;
     S.paperDraft[sess.paperKey] = { ans: sess.ans, text: sess.text, i: sess.i, t0: sess.t0 };
     save();
   }
+
+  function examAnswered(q) {
+    if (q.k === 'W' || q.k === 'T') return Boolean(sess.text[q.id]?.trim());
+    return sess.ans[q.id] !== undefined;
+  }
+
+  function examProgress(qs) { return '已答 ' + qs.filter(examAnswered).length + ' / ' + qs.length; }
 
   /* ---------- 套卷答题页 ---------- */
   function viewExam() {
@@ -3252,15 +3263,12 @@ window.lookup = lookup;
     if (!q) return viewExamResult();
     const parts = ['L', 'R', 'T', 'W'].filter(p => qs.some(x => partOf(x) === p));
     const cur = partOf(q);
-    const inPart = qs.filter(x => partOf(x) === cur);
-    const ansIn = inPart.filter(x => sess.ans[x.id] !== undefined).length;
-    const totalAns = qs.filter(x => sess.ans[x.id] !== undefined).length;
 
     let h = '<div class="wrap"><div class="exambar">' +
       '<div class="grow"><div class="row"><b style="font-size:15px">' + esc(P.label) + '</b>' +
       '<span class="chip">' + (sess.src === 'mock' ? '自建模考' : '真题整卷') + '</span>' +
       '<span class="chip">' + qs.length + ' 题</span></div>' +
-      '<div class="small dim" style="margin-top:2px">已答 ' + totalAns + ' / ' + qs.length + ' · 交卷后统一判分</div></div>' +
+      '<div class="small dim" style="margin-top:2px"><span id="exam-progress">' + examProgress(qs) + '</span> · 交卷后统一判分</div></div>' +
       '<span class="exclock mono" id="clock">' + fmtDur(Date.now() - sess.t0) + '</span>' +
       '<button class="btn sm ghost" onclick="DESK.toggleCard()">答题卡</button>' +
       '<button class="btn sm pri" onclick="DESK.submitExam()">交卷</button>' +
@@ -3268,9 +3276,9 @@ window.lookup = lookup;
 
     h += '<div class="examtabs">' + parts.map(p => {
       const ps = qs.filter(x => partOf(x) === p);
-      const a = ps.filter(x => sess.ans[x.id] !== undefined).length;
+      const a = ps.filter(examAnswered).length;
       return '<span class="etab ' + (cur === p ? 'on' : '') + '" onclick="DESK.jumpPart(\'' + p + '\')">' + PART_NAME[p] +
-        '<i>' + a + '/' + ps.length + '</i></span>';
+        '<i id="exam-part-' + p + '">' + a + '/' + ps.length + '</i></span>';
     }).join('') + '</div>';
 
     if (showCard) h += answerCard(qs, cur);
@@ -3302,7 +3310,7 @@ window.lookup = lookup;
       }
     } else if (isC) {
       h += '<div class="stem en" lang="en" data-question-english>' + blankSentence(q) + '</div>';
-      h += '<div class="small dim" style="margin:-6px 0 10px">空位需要填一个 <b>' + posName(q.pos) + '</b>。先按词性排除，再看语义；<b>十个空填完才统一公布答案</b>。</div>';
+      h += '<div class="small dim" style="margin:-6px 0 10px">空位需要填一个 <b>' + posName(q.pos) + '</b>。交卷后统一判分。</div>';
     } else if (isM) {
       h += '<div class="stem en" lang="en" data-question-english>' + esc(q.st) + '</div><div class="small dim" style="margin:-6px 0 10px">这句在说哪一段？左边是段落原文。</div>';
     } else if (isR) {
@@ -3338,10 +3346,11 @@ window.lookup = lookup;
       '<b style="font-size:13.5px">答题卡</b><span class="small dim">实心 = 已答，方框 = 空着，左上角小点 = 以前做过</span>' +
       '<span class="grow"></span><button class="btn sm ghost" onclick="DESK.toggleCard()">收起</button></div>' +
       '<div class="cardgrid-in">' + qs.map(q => {
-        const a = sess.ans[q.id];
-        const cls = 'ccell' + (a !== undefined ? ' on' : '') + (partOf(q) === cur ? ' cur' : '');
+        const answered = examAnswered(q);
+        const cls = 'ccell' + (answered ? ' on' : '') + (partOf(q) === cur ? ' cur' : '');
         const num = q.k === 'W' ? '写' : q.k === 'T' ? '译' : q.n;
-        return '<span class="' + cls + '" onclick="DESK.jumpTo(\'' + q.id + '\')" title="' + esc((q.ty || '') + ' · ' + (a || '未答')) + '">' +
+        const status = answered ? sess.ans[q.id] || '已填写' : '未答';
+        return '<span class="' + cls + '" id="exam-cell-' + q.id + '" onclick="DESK.jumpTo(\'' + q.id + '\')" title="' + esc((q.ty || '') + ' · ' + status) + '">' +
           doneDot(q.id) + num + '</span>';
       }).join('') + '</div></div>';
   }
@@ -3374,10 +3383,27 @@ window.lookup = lookup;
     if (id) jumpTo(id);
   }
   function examText(v) {
-    const q = curQ(); if (!q) return;
+    const q = curQ();
+    if (!q || !sess.exam || sess.done || (q.k !== 'W' && q.k !== 'T')) return;
+    const wasAnswered = examAnswered(q);
     sess.text[q.id] = v; saveDraft();
     const c = document.getElementById('wcount');
     if (c) c.textContent = wc(v) + ' 词';
+    const answered = examAnswered(q);
+    if (answered === wasAnswered) return;
+    const qs = sess.ids.map(id => QMAP[id]);
+    const progress = document.getElementById('exam-progress');
+    const part = document.getElementById('exam-part-' + q.k);
+    const cell = document.getElementById('exam-cell-' + q.id);
+    if (progress) progress.textContent = examProgress(qs);
+    if (part) {
+      const inPart = qs.filter(item => item.k === q.k);
+      part.textContent = inPart.filter(examAnswered).length + '/' + inPart.length;
+    }
+    if (cell) {
+      cell.classList.toggle('on', answered);
+      cell.title = (q.ty || '') + ' · ' + (answered ? '已填写' : '未答');
+    }
   }
 
   function submitExam() {
@@ -3651,7 +3677,8 @@ window.lookup = lookup;
       h += '<div class="small" style="margin:10px 0 12px">听录音，选最佳答案。作答后可展开本题原文。</div>';
     } else if (isC) {
       h += '<div class="stem en" lang="en" data-question-english>' + blankSentence(q) + '</div>';
-      h += '<div class="small dim" style="margin:-6px 0 10px">空位需要填一个 <b>' + posName(q.pos) + '</b>。先按词性排除，再看语义；<b>十个空填完才统一公布答案</b>。</div>';
+      h += '<div class="small dim" style="margin:-6px 0 10px">空位需要填一个 <b>' + posName(q.pos) + '</b>。' +
+        (sess.mode === 'single' ? '这道题单独判分。' : '先按词性排除，再看语义。十个空填完统一判分。') + '</div>';
     } else if (isM) {
       h += '<div class="stem en" lang="en" data-question-english>' + esc(q.st) + '</div><div class="small dim" style="margin:-6px 0 10px">这句在说哪一段？左边是 A–O 十五段原文。</div>';
     } else {
@@ -3663,7 +3690,7 @@ window.lookup = lookup;
       h += resultHTML(q);
       if (isL) h += listeningTranscript(q);
     }
-    else if (isC) {
+    else if (isC && sess.mode !== 'single') {
       const set = cFillSet(q.u, q.p);
       const got = set.filter(x => sess.ans[x.id] !== undefined).length;
       h += '<div class="qfoot"><span class="small dim">选词填空：已填 <b>' + got + ' / ' + set.length +
@@ -3694,7 +3721,7 @@ window.lookup = lookup;
     if (q.k === 'M') {
       const u = UN[q.u];
       if (!u) return '<div class="small">材料缺失</div>';
-      return '<div class="pane-title">A – O 十五段</div><div class="passage" style="font-size:13.6px;line-height:1.8">' +
+      return '<div class="pane-title">A – O 十五段</div><div class="passage" style="font-size:calc(13.6px + var(--question-font-extra));line-height:1.8">' +
         u.paras.map(([l, t]) => {
           const hit = answered && q.a === l;
           return '<p' + (hit ? ' style="background:rgba(67,209,158,.12);border-left:2px solid var(--ok);padding:6px 8px;border-radius:0 6px 6px 0"' : '') +
@@ -3706,17 +3733,20 @@ window.lookup = lookup;
       if (!u) return '<div class="small">材料缺失</div>';
       let text = esc(pretty(u.text));
       const jd = !!answered;
+      const blanks = new Map(cFillSet(q.u, q.p).map(item => [Number(item.n), item]));
       text = text.replace(/\[\[(\d{2})\]\]/g, (m, n) => {
-        const same = String(+n) === String(q.n);
-        const wq = ALLQ.find(x => x && x.k === 'C' && x.u === q.u && x.p === q.p && String(x.n) === String(+n));
+        const same = +n === Number(q.n);
+        const wq = blanks.get(+n);
         const pickL = wq ? sess.ans[wq.id] : undefined;
         const mine = pickL !== undefined ? ((u.bank.find(b => b.l === pickL) || {}).w || '') : '';
         const ok = wq ? pickL === wq.a : false;
         const color = (jd && pickL !== undefined) ? 'border-bottom-color:' + (ok ? 'var(--ok)' : 'var(--bad)') + ';color:' + (ok ? 'var(--ok)' : 'var(--bad)') : '';
-        const tapAttr = ' onclick="DESK.pickBlank(' + (+n) + ')"';
+        const canFill = wq && !jd && !sess.done && (sess.mode !== 'single' || same);
+        const tapAttr = canFill ? ' data-n="' + (+n) + '" onclick="DESK.pickBlank(' + (+n) + ')"' : '';
         const cls = 'blank' + (same ? ' cur' : '') + (mine ? ' filled' : '');
-        return '<span class="' + cls + '" data-n="' + (+n) + '"' + tapAttr +
-          ' title="第 ' + (+n) + ' 空' + (mine ? ' · 已填 ' + esc(mine) : ' · 点一下填') + '" style="cursor:pointer;' + color + '">' +
+        return '<span class="' + cls + '"' + tapAttr +
+          ' title="第 ' + (+n) + ' 空' + (mine ? ' · 已填 ' + esc(mine) : canFill ? ' · 点一下填' : '') +
+          '" style="' + (canFill ? 'cursor:pointer;' : '') + color + '">' +
           esc(mine || String(+n)) + '</span>';
       });
       return '<div class="pane-title">Section A · 选词填空</div><div class="passage" lang="en" data-question-english style="font-size:calc(14.4px + var(--question-font-extra))">' +
@@ -3741,8 +3771,21 @@ window.lookup = lookup;
   function audioHTML(q) {
     const p = PP[q.p];
     if (!p || !p.audio) return '<div class="audiobar"><span class="dot"></span><span class="small">这一套没有音频文件，按选项逻辑作答。</span></div>';
-    return '<div class="audiobar"><span class="dot"></span><div class="grow"><audio controls preload="none" src="' + p.audio + '"></audio></div></div>' +
+    return '<div class="audiobar"><span class="dot"></span><div class="grow"><audio controls id="listening-audio" preload="none" src="' + esc(p.audio) + '"></audio></div></div>' +
       '<div class="small dim" style="margin-top:6px">音频来自原卷镜像；播不动就按选项逻辑选，解析照常看。</div>';
+  }
+
+  function restoreListeningPlayer() {
+    const audio = document.getElementById('listening-audio');
+    const previous = listeningPlayer?.audio;
+    // Replace the freshly rendered element in the same task, keeping the existing media timeline.
+    if (audio && listeningPlayer?.session === sess && previous.getAttribute('src') === audio.getAttribute('src')) {
+      audio.replaceWith(previous);
+      return;
+    }
+    if (previous && !previous.paused) previous.pause();
+    if (audio) listeningPlayer = { session: sess, audio };
+    else if (listeningPlayer?.session !== sess) listeningPlayer = null;
   }
 
   function listeningTranscript(q) {
@@ -4083,7 +4126,8 @@ window.lookup = lookup;
     const cur = curQ();
     if (!cur || cur.k !== 'C') return;
     const all = cFillSet(cur.u, cur.p);
-    const q = all.find(x => String(x.n) === String(n)) || cur;
+    const q = all.find(x => String(x.n) === String(n));
+    if (!q || (sess.mode === 'single' && q.id !== cur.id)) return;
     if (isCJudged(cur) || sess.done) { toast('这篇已经判分了，答案在下面'); return; }
     if (q.id !== cur.id) {
       const idx = sess.ids.indexOf(q.id);
@@ -4100,7 +4144,8 @@ window.lookup = lookup;
       '<div class="wordbank">' + u.bank.map(b =>
         '<div class="wb" onclick="DESK.answerFromPicker(\'' + b.l + '\')"><span class="l">' + b.l + '</span>' + esc(b.w) +
         (b.p ? '<i class="small dim" style="margin-left:5px;font-style:normal">' + esc(b.p) + '</i>' : '') + '</div>').join('') + '</div>' +
-      '<div class="small dim" style="margin-top:8px">先按词性排除，再看搭配与语义。十个空填完统一判分。</div>';
+      '<div class="small dim" style="margin-top:8px">先按词性排除，再看搭配与语义。' +
+      (sess.exam ? '交卷后统一判分。' : sess.mode === 'single' ? '这道题单独判分。' : '十个空填完统一判分。') + '</div>';
     p.classList.add('on');
     fitPanel();
   }
@@ -4111,19 +4156,14 @@ window.lookup = lookup;
   }
 
   /* ===== 选词填空：十个空填完才统一判分 ===== */
-  function cSet(u) {
-    if (!sess) return [];
-    return sess.ids.map(id => QMAP[id])
-      .filter(x => x && x.k === 'C' && x.u === u)
-      .sort((a, b) => a.n - b.n);
-  }
   /* 整篇文章的十个空（不管这次练了几个），填满它才公布答案。
      同一 unit 可能被多套卷共用（如 mock-1 / mock-4），必须按试卷区分。 */
   function cFillSet(u, p) {
     return ALLQ.filter(x => x && x.k === 'C' && x.u === u && (!p || x.p === p)).sort((a, b) => a.n - b.n);
   }
+  function clozeKey(q) { return q.p + ':' + q.u; }
   function isCJudged(q) {
-    return !!(sess && sess.cJudge && sess.cJudge[q.u]);
+    return Boolean(sess?.cJudge?.[clozeKey(q)]);
   }
   /* 只记账、不动界面 */
   function commitAnswer(q, letter) {
@@ -4151,12 +4191,11 @@ window.lookup = lookup;
     return ok;
   }
   function answerC(q, letter) {
+    if (sess.done || isCJudged(q) || !isAnswerLetter(q, letter)) return;
     /* 套卷里点材料空位：和点选项一样，只存答案，交卷统一判分 */
-    if (sess.exam && !sess.done) {
+    if (sess.exam) {
       sess.ans[q.id] = letter; saveDraft(); render(); return;
     }
-    const had = sess.ans[q.id];
-    if (had !== undefined && (isCJudged(q) || sess.exam)) { toast('第 ' + q.n + ' 空已填：' + had); return; }
     sess.ans[q.id] = letter;
     sess.dur = sess.dur || {};
     if (!sess.dur[q.id]) sess.dur[q.id] = Date.now() - (sess.lastTs || sess.t0);
@@ -4177,9 +4216,9 @@ window.lookup = lookup;
       return;
     }
     /* 十个空都填完 → 统一判分（只记本次练到的题） */
-    cSet(q.u).forEach(x => commitAnswer(x, sess.ans[x.id]));
+    all.filter(x => sess.ids.includes(x.id)).forEach(x => commitAnswer(x, sess.ans[x.id]));
     sess.cJudge = sess.cJudge || {};
-    sess.cJudge[q.u] = true;
+    sess.cJudge[clozeKey(q)] = true;
     save(); render();
     setTimeout(() => {
       const el = document.querySelector('.verdict');
@@ -4187,11 +4226,18 @@ window.lookup = lookup;
     }, 80);
   }
 
+  function isAnswerLetter(q, letter) {
+    if (typeof letter !== 'string' || letter.length !== 1) return false;
+    if (q.k === 'M') return /^[A-O]$/.test(letter);
+    if (q.k === 'C') return UN[q.u]?.bank.some(word => word.l === letter);
+    return (q.k === 'L' || q.k === 'R') && 'ABCD'.slice(0, q.o?.length || 0).includes(letter);
+  }
+
   function answer(letter) {
     const q = curQ();
-    if (!q) return;
+    if (!q || sess.done || !isAnswerLetter(q, letter)) return;
     /* 套卷：先存答案，交卷才判分，可以改 */
-    if (sess.exam && !sess.done) {
+    if (sess.exam) {
       sess.ans[q.id] = letter;
       saveDraft(); render();
       const nx = document.getElementById('anshint');
@@ -4233,13 +4279,11 @@ window.lookup = lookup;
     render(); window.scrollTo(0, 0);
   }
   function finish() {
-    if (!sess) return;
+    if (!sess || sess.done) return;
     /* 提前结束时，已填但还没判分的选词空也要计入记录 */
-    if (!sess.cJudge) sess.cJudge = {};
     sess.ids.map(id => QMAP[id]).forEach(x => {
-      if (x && x.k === 'C' && sess.ans[x.id] !== undefined && !sess.cJudge[x.u]) {
+      if (x && x.k === 'C' && sess.ans[x.id] !== undefined && !isCJudged(x)) {
         commitAnswer(x, sess.ans[x.id]);
-        sess.cJudge[x.u] = true;
       }
     });
     sess.done = true;
@@ -5094,7 +5138,10 @@ window.lookup = lookup;
 
   /* ---------- 整句翻译（在线，带缓存） ---------- */
   function trCache() {
-    try { return JSON.parse(localStorage.getItem('cet4_tr') || '{}'); } catch (e) { return {}; }
+    try {
+      const saved = JSON.parse(localStorage.getItem('cet4_tr') || '{}');
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    } catch (e) { return {}; }
   }
   function trSave(k, v) {
     try {
@@ -5106,7 +5153,7 @@ window.lookup = lookup;
   }
   async function translateEnglish(text, key) {
     const cached = trCache()[key];
-    if (cached) return { zh: cached, cached: true };
+    if (typeof cached === 'string' && cached) return { zh: cached, cached: true };
     if (typeof fetch !== 'function' || navigator.onLine === false) throw new Error('离线');
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timeout = controller && setTimeout(() => controller.abort(), 8000);
@@ -5125,7 +5172,11 @@ window.lookup = lookup;
     }
   }
 
-  function trSentence(text) { return translateEnglish(text.slice(0, 480), text.slice(0, 360)); }
+  function trSentence(text) {
+    const query = text.slice(0, 480);
+    // Old entries used a 360-character prefix that could also match a complete query.
+    return translateEnglish(query, query.length >= 360 ? 'S:' + query : query);
+  }
   function trWord(word) { return translateEnglish(word.slice(0, 60), 'W:' + word.toLowerCase()); }
 
 
@@ -5974,6 +6025,7 @@ window.lookup = lookup;
     document.getElementById('app').innerHTML = wxTip + tapTip + '<div class="shell">' + rail() +
       '<main id="study-workspace" class="main" style="--question-font-extra:' + preferenceValue('readingSize') + 'px">' +
       topbar(crumb, questionLookup) + mobileNav() + body + '</main></div>' + dock;
+    restoreListeningPlayer();
     if (view === 'desk') { drawStudyGraph(); mountStudyFlow(); }
     if (view === 'brain') mountBrainGraph();
     const currentTab = document.querySelector('.mobilenav [aria-current="page"]');
@@ -6208,20 +6260,22 @@ window.lookup = lookup;
       closePanel(true);
       return;
     }
-    if (e.target.closest?.('#wpanel')) return;
     if (view !== 'run' || !sess || sess.done) return;
-    const tag = (e.target.tagName || '').toLowerCase();
-    if (tag === 'textarea' || tag === 'input') return;
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.repeat) return;
+    if (document.getElementById('modal')?.innerHTML || e.target.closest?.('#wpanel,input,textarea,select,button,a,summary,audio,[contenteditable]')) return;
     const q = curQ(); if (!q) return;
-    const k = e.key.toUpperCase();
-    if (!sess.ans[q.id]) {
-      if ('ABCD'.indexOf(k) >= 0) {
-        if (q.k === 'M') { /* 匹配用字母，A-O */ }
-        answer(k);
-      } else if (q.k === 'M' && 'ABCDEFGHIJKLMNO'.indexOf(k) >= 0) answer(k);
-      else if (q.k === 'C' && 'ABCDEFGHIJKLMNO'.indexOf(k) >= 0) answer(k);
-    } else if (e.key === 'Enter' || e.key === 'ArrowRight') nextQ();
-    else if (e.key === 'ArrowLeft') prevQ();
+    const answered = sess.ans[q.id] !== undefined;
+    const letter = e.key.toUpperCase();
+    if ((sess.exam || !answered || (q.k === 'C' && !isCJudged(q))) && isAnswerLetter(q, letter)) {
+      e.preventDefault();
+      answer(letter);
+    } else if (sess.exam || answered) {
+      if (e.key === 'Enter' || e.key === 'ArrowRight') {
+        e.preventDefault(); nextQ();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault(); prevQ();
+      }
+    }
   });
 
   if (!document.getElementById('modal')) {
@@ -6246,8 +6300,8 @@ window.lookup = lookup;
     fetch(u, { cache: 'no-store' })
       .then(r => (r && r.ok ? r.text() : ''))
       .then(txt => {
-        const v = String(txt || '').trim().slice(0, 40);
-        if (!v || v === VER) return;
+        const v = String(txt || '').trim();
+        if (!/^\d{14}$/.test(v) || v === VER) return;
         try {
           if (sessionStorage.getItem('cet4_rel') === v) return;
           sessionStorage.setItem('cet4_rel', v);
