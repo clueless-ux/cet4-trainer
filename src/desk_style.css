@@ -291,6 +291,22 @@ h3{font-size:14.5px;margin:0 0 10px;font-weight:620}
 .desk-panel-head p{font-size:12px;color:var(--mut);margin:6px 0 0}
 .desk-panel-head .btn,.desk-vault .btn{flex:none;white-space:nowrap}
 .desk-panel-note{padding:0 17px 14px}
+.daily-review{
+  display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;
+  margin:0 17px 13px;padding:9px 10px;border:1px solid #604656;border-left:2px solid #e3a182;
+  border-radius:4px;background:#261e2a;
+}
+.daily-review-copy strong{font-size:12px;color:#f7cfba}
+.daily-review-copy p{margin:2px 0 0;color:var(--mut);font-size:11px}
+.daily-review-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.daily-review-actions .btn{min-height:32px}
+.review-next{margin:8px 0 0;color:#edc5b2;font-size:12px}
+.review-next time{font-family:var(--code)}
+.review-summary{
+  display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:12px;padding:10px 13px;
+  background:#251d29;border:1px solid #624956;border-radius:5px;color:var(--txt);
+}
+.review-summary>span{flex:1 1 165px;font-size:13px}
 .desk-question,.desk-mode{
   width:100%;display:flex;align-items:center;gap:10px;padding:10px 17px;border:0;border-top:1px solid var(--line);
   text-align:left;color:var(--txt);background:transparent;cursor:pointer;font:inherit;font-size:13px;
@@ -364,6 +380,7 @@ h3{font-size:14.5px;margin:0 0 10px;font-weight:620}
   .desk-grid,.desk-stack{gap:11px}
   .desk-grid{grid-template-columns:1fr;margin-top:11px}
   .desk-panel-head,.desk-panel-note,.desk-question,.desk-mode,.desk-weak-list,.desk-table{padding-left:12px;padding-right:12px}
+  .daily-review{margin-inline:12px}
   .desk-vault{padding:14px}
   .vault-exports{grid-template-columns:1fr}
   .vault-page-head{margin-top:12px;padding:15px}

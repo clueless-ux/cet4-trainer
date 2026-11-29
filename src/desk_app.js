@@ -69,8 +69,7 @@
       .replace(/\s+/g, ' ')
       .trim();
   }
-  function today() {
-    const d = new Date();
+  function today(d = new Date()) {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
   function fmtDur(ms) {
@@ -124,7 +123,7 @@
   };
   let S;
   function blankStore() {
-    return { v: 1, qs: {}, pts: {}, runs: [], days: {}, fav: {}, write: {}, wrong: {}, words: [], papers: {}, tapDict: false, tapTip: 0, created: Date.now() };
+    return { v: 1, qs: {}, pts: {}, runs: [], days: {}, fav: {}, write: {}, wrong: {}, questionReview: {}, words: [], papers: {}, tapDict: false, tapTip: 0, created: Date.now() };
   }
   function load() {
     try {
@@ -158,6 +157,61 @@
     } catch (e) { return false; }
   }
   S = load();
+
+  /* ================= 到期复习 ================= */
+  const REVIEW_INTERVALS = [1, 3, 7, 14];
+  const QUESTION_REVIEW_ROUND_SIZE = 6;
+
+  function nextReview(previous, correct) {
+    const date = new Date();
+    const ts = date.getTime();
+    const previousStage = Number.isInteger(previous?.stage) ? Math.max(0, previous.stage) : 0;
+    const stage = correct ? Math.min(previousStage + 1, REVIEW_INTERVALS.length) : 0;
+    date.setDate(date.getDate() + REVIEW_INTERVALS[Math.max(0, stage - 1)]);
+    return { due: today(date), stage, ts };
+  }
+
+  function reviewDate(record, addedAt) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(record?.due || '')) return record.due;
+    const date = addedAt ? new Date(addedAt) : new Date();
+    return Number.isFinite(date.getTime()) ? today(date) : today();
+  }
+
+  function byReviewDate(a, b) { return a.due.localeCompare(b.due); }
+
+  function wordReviews() {
+    return S.words.filter(word => word.w && (word.c === 'y' || word.c === 'r'))
+      .map(word => ({ word, due: reviewDate(word.review, word.t) }))
+      .sort((a, b) => byReviewDate(a, b) || Number(b.word.c === 'r') - Number(a.word.c === 'r'));
+  }
+
+  function questionReviews() {
+    const queue = S.questionReview || {};
+    return [...new Set([...Object.keys(queue), ...Object.keys(S.wrong)])]
+      .map(id => ({ question: QMAP[id], due: reviewDate(queue[id], S.wrong[id]?.ts) }))
+      .filter(item => item.question?.a && ['L', 'C', 'M', 'R'].includes(item.question.k))
+      .sort(byReviewDate);
+  }
+
+  function dueReviews(list) {
+    const day = today();
+    return list.filter(item => item.due <= day);
+  }
+
+  function nextReviewHTML(record) {
+    return record ? '<p class="review-next">下次复习 <time datetime="' + esc(record.due) + '">' + esc(record.due) + '</time></p>' : '';
+  }
+
+  function reviewQueueHTML() {
+    const words = wordReviews(), questions = questionReviews();
+    const wordCount = dueReviews(words).length, questionCount = dueReviews(questions).length;
+    const next = [words[0]?.due, questions[0]?.due].filter(Boolean).sort()[0];
+    return '<div class="daily-review"><div class="daily-review-copy"><strong><span lang="en">Review Queue</span> · 到期复习</strong>' +
+      '<p>' + (wordCount || questionCount ? '先复习到期的内容，再做新题。' : next ? '今天的复习已完成 · 下次 ' + esc(next) : '标记单词或答错题后，会自动加入复习。') +
+      '</p></div><div class="daily-review-actions">' +
+      '<button class="btn sm ghost" type="button" onclick="DESK.reviewWords(\'due\')"' + (wordCount ? '' : ' disabled') + '>单词 · ' + wordCount + '</button>' +
+      '<button class="btn sm ghost" type="button" onclick="DESK.reviewDueQuestions()"' + (questionCount ? '' : ' disabled') + '>错题 · ' + questionCount + '</button></div></div>';
+  }
 
   function preferenceValue(key) {
     const settings = PREFERENCES[key];
@@ -353,6 +407,7 @@
   let writeTab = 'W';
   let wrongFilter = 'all';
   let settingsReturn = 'desk';
+  let homeReviewDay = '';
 
   function go(v) {
     if (v !== view && document.getElementById('wpanel')?.classList.contains('on')) closePanel();
@@ -588,7 +643,8 @@
   }
 
   function viewDesk() {
-    const day = S.days[today()] || { n: 0, r: 0 };
+    homeReviewDay = today();
+    const day = S.days[homeReviewDay] || { n: 0, r: 0 };
     const acc7 = acc7days();
     const wrong = Object.keys(S.wrong).length;
     const preview = previewSet();
@@ -607,12 +663,13 @@
       statCard('今日训练', day.n, '题', day.n ? '答对 ' + day.r + ' 题' : '今日还未作答', IC.paper, '', 'Today') +
       statCard('近 7 天正确率', acc7 == null ? '—' : Math.round(acc7 * 100), acc7 == null ? '' : '%', acc7 == null ? '暂无作答记录' : '每题取最近一次', IC.target, '', '7-day accuracy') +
       statCard('连续训练', streak(), '天', '', IC.stats, '', 'Current streak') +
-      statCard('待重练错题', wrong, '题', '', IC.wrong, 'DESK.quickWrong()', 'Review queue') + '</div>';
+      statCard('错题本待重练', wrong, '题', '', IC.wrong, 'DESK.quickWrong()', 'Mistakes') + '</div>';
 
     h += '<div class="desk-grid"><div class="desk-stack">' +
       '<section class="card desk-panel"><div class="desk-panel-head">' +
       '<div class="grow"><h2><span lang="en">Daily Practice</span><small>今日推荐</small></h2><p>' + preview.title + '</p></div>' +
       '<button class="btn pri" onclick="DESK.startSetup(\'smart\',10)">练这组' + svg(IC.arrow) + '</button></div>' +
+      reviewQueueHTML() +
       '<div class="desk-panel-note small">' + preview.desc + '</div>' +
       '<div class="desk-questions">' + preview.list + '</div></section>';
 
@@ -914,9 +971,9 @@
     if (isR || isM || isC) {
       h += '<div class="qcol"><div class="pane scroll">' + materialHTML(q, false) + '</div></div>';
     } else if (isL && UN[q.u]) {
-      h += '<div class="qcol"><div class="pane scroll"><div class="pane-title">听力原文 · 自建模题</div>' +
-        '<div class="small dim" style="margin-bottom:8px">这套没有录音，先把原文当阅读材料读，再选；练的是「选项差异 → 原文对应」。</div>' +
-        '<div class="passage" lang="en" data-question-english>' + esc(pretty(UN[q.u].text)) + '</div></div></div>';
+      h += '<div class="qcol"><div class="pane scroll">' +
+        '<div class="small dim" style="margin-bottom:8px">这套没有录音，先读原文再作答。</div>' +
+        mockListeningText(q) + '</div></div>';
     }
 
     h += '<div class="qcol"><div class="pane">';
@@ -1051,13 +1108,7 @@
         st.hist = st.hist || []; st.hist.push(ok ? 1 : 0);
         if (st.hist.length > 20) st.hist.shift();
       });
-      if (!ok) {
-        const w = S.wrong[q.id] || { n: 0 };
-        w.n = (w.n || 0) + 1; w.ts = Date.now(); w.a = a;
-        S.wrong[q.id] = w;
-      } else if (S.wrong[q.id]) {
-        delete S.wrong[q.id];
-      }
+      recordWrongAnswer(q, a, ok);
     });
 
     const answered = obj.filter(q => sess.ans[q.id] !== undefined).length;
@@ -1254,6 +1305,27 @@
 
   /* ================= 答题 ================= */
   function curQ() { return sess ? QMAP[sess.ids[sess.i]] : null; }
+  function individualCloze() { return sess.mode === 'single' || sess.mode === 'due'; }
+
+  function reviewDueQuestions() {
+    const ids = dueReviews(questionReviews()).slice(0, QUESTION_REVIEW_ROUND_SIZE).map(item => item.question.id);
+    if (!ids.length) return toast('今天没有到期错题');
+    closeModal();
+    sess = { mode: 'due', ids, i: 0, ans: {}, cause: {}, t0: Date.now(), right: 0, done: false };
+    go('run');
+  }
+
+  function similarReviewQuestion() {
+    const originals = sess.ids.map(id => QMAP[id]).filter(q => q && sess.ans[q.id] === q.a);
+    return QS.find(q => !S.qs[q.id] && originals.some(original =>
+      original.k === q.k && original.p !== q.p && (!original.u || original.u !== q.u) &&
+      original.pt.some(id => q.pt.includes(id))));
+  }
+
+  function mockListeningText(q) {
+    return '<div class="pane-title">听力原文 · 自建模题</div><div class="passage" lang="en" data-question-english>' +
+      esc(pretty(UN[q.u].text)) + '</div>';
+  }
 
   function viewRun() {
     if (!sess) return '<div class="wrap"><div class="empty"><b>没有进行中的训练</b><button class="btn" onclick="DESK.go(\'train\')">去开一组</button></div></div>';
@@ -1264,44 +1336,45 @@
     const total = sess.ids.length;
     const answered = sess.ans[q.id] !== undefined;
     const isR = q.k === 'R', isM = q.k === 'M', isC = q.k === 'C', isL = q.k === 'L';
+    const mockListening = isL && Boolean(MOCKS[q.p]);
+    const hasMaterial = isR || isM || isC || (mockListening && UN[q.u]);
     /* 选词填空：填了不等于判了，十个空齐了才公布 */
     const judged = answered && (!isC || isCJudged(q));
 
     let h = '<div class="wrap"><div class="qhead">' +
       '<span class="small mono">' + (sess.i + 1) + ' / ' + total + '</span>' +
       '<div class="pbar"><div class="progress"><i style="width:' + (((sess.i + (answered ? 1 : 0)) / total) * 100) + '%"></i></div></div>' +
-      '<span class="chip">' + KIND[q.k].n + '</span>' +
+      '<span class="chip">' + (sess.mode === 'due' ? '到期复习 · ' : '') + KIND[q.k].n + '</span>' +
       '<span class="chip">' + esc(q.ty) + '</span>' +
       '<span class="grow"></span>' +
       '<span class="small dim mono" id="clock">' + fmtDur(Date.now() - sess.t0) + '</span>' +
       '<button class="btn sm ghost" onclick="DESK.endEarly()">结束</button>' +
       '</div>';
 
-    h += '<div class="qbody' + (isC ? ' c' : '') + (isR || isM || isC ? '' : ' single') + '">';
+    h += '<div class="qbody' + (isC ? ' c' : '') + (hasMaterial ? '' : ' single') + '">';
 
     /* 左：材料 */
-    if (isR || isM || isC) {
-      h += '<div class="qcol"><div class="pane scroll">' + materialHTML(q, judged) + '</div></div>';
+    if (hasMaterial) {
+      h += '<div class="qcol"><div class="pane scroll">' + (mockListening ? mockListeningText(q) : materialHTML(q, judged)) + '</div></div>';
     }
 
     /* 右：题目 + 解析 */
-    h += '<div class="qcol"><div class="' + (isR || isM || isC ? '' : 'sticky') + '">';
+    h += '<div class="qcol"><div class="' + (hasMaterial ? '' : 'sticky') + '">';
     h += '<div class="pane">';
     h += '<div class="qtag">' +
       '<span class="chip acc">' + (q.pt[0] || '') + ' ' + esc((PMAP[q.pt[0]] || {}).name || '') + '</span>' +
       '<span class="chip">' + paperLabel(q.p) + '</span>' +
       '<span class="chip">第 ' + q.n + ' 题</span>' +
-      (S.wrong[q.id] ? '<span class="chip bad">错过 ' + (S.wrong[q.id].n || 1) + ' 次</span>' : '') +
-      doneChip(q.id) +
+      (sess.mode === 'due' ? '' : (S.wrong[q.id] ? '<span class="chip bad">错过 ' + (S.wrong[q.id].n || 1) + ' 次</span>' : '') + doneChip(q.id)) +
       '</div>';
 
-    if (isL) {
+    if (isL && !mockListening) {
       h += audioHTML(q);
       h += '<div class="small" style="margin:10px 0 12px">听录音，选最佳答案。作答后可展开本题原文。</div>';
     } else if (isC) {
       h += '<div class="stem en" lang="en" data-question-english>' + blankSentence(q) + '</div>';
       h += '<div class="small dim" style="margin:-6px 0 10px">空位需要填一个 <b>' + posName(q.pos) + '</b>。' +
-        (sess.mode === 'single' ? '这道题单独判分。' : '先按词性排除，再看语义。十个空填完统一判分。') + '</div>';
+        (individualCloze() ? '这道题单独判分。' : '先按词性排除，再看语义。十个空填完统一判分。') + '</div>';
     } else if (isM) {
       h += '<div class="stem en" lang="en" data-question-english>' + esc(q.st) + '</div><div class="small dim" style="margin:-6px 0 10px">这句在说哪一段？左边是 A–O 十五段原文。</div>';
     } else {
@@ -1311,14 +1384,16 @@
     h += optionsHTML(q, judged);
     if (judged) {
       h += resultHTML(q);
+      if (sess.mode === 'due') h += nextReviewHTML(S.questionReview?.[q.id]);
       if (isL) h += listeningTranscript(q);
     }
-    else if (isC && sess.mode !== 'single') {
+    else if (isC && !individualCloze()) {
       const set = cFillSet(q.u, q.p);
       const got = set.filter(x => sess.ans[x.id] !== undefined).length;
       h += '<div class="qfoot"><span class="small dim">选词填空：已填 <b>' + got + ' / ' + set.length +
         '</b> 个 · 十空填完统一公布答案</span></div>';
-    } else h += '<div class="qfoot"><span class="small dim">选一个选项 → 立刻出答案与依据</span></div>';
+    } else h += '<div class="qfoot"><span class="grow small dim">选一个选项 → 立刻出答案与依据</span>' +
+      (sess.mode === 'due' ? '<button class="btn sm ghost" type="button" onclick="DESK.nextQ()">跳过</button>' : '') + '</div>';
     h += '</div>';
 
     if (judged) h += analysisHTML(q);
@@ -1364,7 +1439,7 @@
         const mine = pickL !== undefined ? ((u.bank.find(b => b.l === pickL) || {}).w || '') : '';
         const ok = wq ? pickL === wq.a : false;
         const color = (jd && pickL !== undefined) ? 'border-bottom-color:' + (ok ? 'var(--ok)' : 'var(--bad)') + ';color:' + (ok ? 'var(--ok)' : 'var(--bad)') : '';
-        const canFill = wq && !jd && !sess.done && (sess.mode !== 'single' || same);
+        const canFill = wq && !jd && !sess.done && (!individualCloze() || same);
         const tapAttr = canFill ? ' data-n="' + (+n) + '" onclick="DESK.pickBlank(' + (+n) + ')"' : '';
         const cls = 'blank' + (same ? ' cur' : '') + (mine ? ' filled' : '');
         return '<span class="' + cls + '"' + tapAttr +
@@ -1750,7 +1825,7 @@
     if (!cur || cur.k !== 'C') return;
     const all = cFillSet(cur.u, cur.p);
     const q = all.find(x => String(x.n) === String(n));
-    if (!q || (sess.mode === 'single' && q.id !== cur.id)) return;
+    if (!q || (individualCloze() && q.id !== cur.id)) return;
     if (isCJudged(cur) || sess.done) { toast('这篇已经判分了，答案在下面'); return; }
     if (q.id !== cur.id) {
       const idx = sess.ids.indexOf(q.id);
@@ -1768,7 +1843,7 @@
         '<div class="wb" onclick="DESK.answerFromPicker(\'' + b.l + '\')"><span class="l">' + b.l + '</span>' + esc(b.w) +
         (b.p ? '<i class="small dim" style="margin-left:5px;font-style:normal">' + esc(b.p) + '</i>' : '') + '</div>').join('') + '</div>' +
       '<div class="small dim" style="margin-top:8px">先按词性排除，再看搭配与语义。' +
-      (sess.exam ? '交卷后统一判分。' : sess.mode === 'single' ? '这道题单独判分。' : '十个空填完统一判分。') + '</div>';
+      (sess.exam ? '交卷后统一判分。' : individualCloze() ? '这道题单独判分。' : '十个空填完统一判分。') + '</div>';
     p.classList.add('on');
     fitPanel();
   }
@@ -1784,9 +1859,27 @@
   function cFillSet(u, p) {
     return ALLQ.filter(x => x && x.k === 'C' && x.u === u && (!p || x.p === p)).sort((a, b) => a.n - b.n);
   }
-  function clozeKey(q) { return q.p + ':' + q.u; }
+  function clozeKey(q) { return individualCloze() ? q.id : q.p + ':' + q.u; }
   function isCJudged(q) {
     return Boolean(sess?.cJudge?.[clozeKey(q)]);
+  }
+
+  function recordWrongAnswer(q, letter, correct) {
+    const queue = S.questionReview || (S.questionReview = {});
+    const record = queue[q.id];
+    const previous = S.wrong[q.id];
+    if (sess.mode === 'due' || (correct && (record || previous) && reviewDate(record, previous?.ts) <= today())) {
+      queue[q.id] = nextReview(record, correct);
+    } else if (!correct) {
+      queue[q.id] = { due: today(), stage: 0, ts: Date.now() };
+    }
+    if (correct) {
+      delete S.wrong[q.id];
+    } else {
+      const wrong = previous || { n: 0 };
+      wrong.n = (wrong.n || 0) + 1; wrong.ts = Date.now(); wrong.a = letter;
+      S.wrong[q.id] = wrong;
+    }
   }
   /* 只记账、不动界面 */
   function commitAnswer(q, letter) {
@@ -1803,13 +1896,7 @@
     const d = today();
     const day = S.days[d] || (S.days[d] = { n: 0, r: 0 });
     day.n++; if (ok) day.r++;
-    if (!ok) {
-      const w = S.wrong[q.id] || { n: 0 };
-      w.n = (w.n || 0) + 1; w.ts = Date.now(); w.a = letter;
-      S.wrong[q.id] = w;
-    } else if (S.wrong[q.id]) {
-      delete S.wrong[q.id];
-    }
+    recordWrongAnswer(q, letter, ok);
     save();
     return ok;
   }
@@ -1823,7 +1910,7 @@
     sess.dur = sess.dur || {};
     if (!sess.dur[q.id]) sess.dur[q.id] = Date.now() - (sess.lastTs || sess.t0);
     /* 单题重做只判这一题，不要求填满整篇十个空 */
-    const all = sess.mode === 'single' ? [q] : cFillSet(q.u, q.p);
+    const all = individualCloze() ? [q] : cFillSet(q.u, q.p);
     const left = all.filter(x => sess.ans[x.id] === undefined);
     if (left.length) {
       /* 还没填完：只填空、不判分，自动跳到下一个空 */
@@ -1886,6 +1973,7 @@
   }
   function nextQ() {
     if (!sess) return;
+    if (sess.mode === 'due') closePanel();
     if (sess.exam) {
       if (sess.i + 1 >= sess.ids.length) { submitExam(); return; }
       sess.i++; saveDraft(); render(); window.scrollTo(0, 0); return;
@@ -1897,6 +1985,7 @@
   }
   function prevQ() {
     if (!sess || sess.i === 0) return;
+    if (sess.mode === 'due') closePanel();
     sess.i--; sess.lastTs = Date.now();
     if (sess.exam) saveDraft();
     render(); window.scrollTo(0, 0);
@@ -1925,6 +2014,7 @@
   }
   function endEarly() {
     if (!sess) return;
+    if (sess.mode === 'due') closePanel();
     if (sess.exam) return submitExam();
     if (sess.i === 0 && !Object.keys(sess.ans).length) { sess = null; go('desk'); return; }
     finish();
@@ -1941,6 +2031,7 @@
     if (s.mode === 'module') return '专项 · ' + KIND[s.kind].full;
     if (s.mode === 'new') return '新题';
     if (s.mode === 'wrong') return '错题重练';
+    if (s.mode === 'due') return '错题到期复习';
     return '训练';
   }
 
@@ -1948,7 +2039,7 @@
   function viewSummary() {
     if (!sess) return '';
     const planned = sess.ids.length;
-    const total = answeredCount() || planned;
+    const total = sess.mode === 'due' ? answeredCount() : answeredCount() || planned;
     const right = sess.right;
     const acc = total ? right / total : 0;
     const spent = sess.spent || (Date.now() - sess.t0);
@@ -1966,8 +2057,17 @@
       '</div></div>' +
       '<div style="margin-left:auto;display:flex;flex-direction:column;gap:8px">' +
       '<button class="btn pri" onclick="DESK.exportSession()">导出复盘 md</button>' +
-      '<button class="btn ghost" onclick="DESK.startSetup(\'smart\',10)">再来一组</button>' +
+      (sess.mode === 'due' ? '<button class="btn ghost" onclick="DESK.go(\'desk\')">回到今日推荐</button>' :
+        '<button class="btn ghost" onclick="DESK.startSetup(\'smart\',10)">再来一组</button>') +
       '</div></div>';
+
+    if (sess.mode === 'due') {
+      const similar = similarReviewQuestion();
+      const left = dueReviews(questionReviews()).length;
+      h += '<div class="review-summary"><span>' + (left ? '今天还剩 ' + left + ' 道到期错题。' : '今天的错题复习已完成。') + '</span>' +
+        (left ? '<button class="btn sm ghost" type="button" onclick="DESK.reviewDueQuestions()">继续复习</button>' : '') +
+        (similar ? '<button class="btn sm pri" type="button" onclick="DESK.single(\'' + similar.id + '\')">做一道同考点新题</button>' : '') + '</div>';
+    }
 
     if (wrongs.length) {
       h += '<h2>错题 ' + wrongs.length + ' 道 · 已经进错题本</h2><div class="card pad0"><table class="t"><thead><tr><th>题</th><th>考点</th><th>我选</th><th>答案</th><th>错因</th><th></th></tr></thead><tbody>' +
@@ -2170,15 +2270,17 @@
   }
   function viewWords() {
     const all = S.words || [];
+    const day = today();
     const y = all.filter(w => w.c === 'y').length;
     const r = all.filter(w => w.c === 'r').length;
     const list = all.filter(w => wFilter === 'all' || w.c === wFilter);
     const selected = selectedWords().length;
+    const due = dueReviews(wordReviews()).length;
 
     let h = '<div class="wrap"><div class="inner-page-head"><h1 lang="en">Vocabulary</h1>' +
       '<div class="small">单词本 · 勾选收藏的词练习，或从四级重点词里随机抽一组。</div></div>' +
       '<div class="word-decks"><section class="card word-deck"><h2>练标记词</h2><p class="small">从全部收藏、黄标待背或红标易错中抽词，也可以自己勾选。</p>' +
-      '<div class="word-deck-actions">' + [['all', '全部标记', all.length], ['y', '黄标', y], ['r', '红标', r]].map(([key, name, count]) =>
+      '<div class="word-deck-actions">' + [['due', '今日到期', due], ['all', '全部标记', all.length], ['y', '黄标', y], ['r', '红标', r]].map(([key, name, count]) =>
         '<button type="button" class="btn sm ghost" onclick="DESK.reviewWords(\'' + key + '\')"' + (count ? '' : ' disabled') +
         '>' + name + ' · ' + count + '</button>').join('') +
       '<button id="word-study-selected" type="button" class="btn sm pri" onclick="DESK.reviewWords(\'selected\')"' +
@@ -2208,6 +2310,7 @@
     } else {
       h += '<div class="wlist">' + list.map(w => {
         const i = all.indexOf(w);
+        const nextReviewDate = reviewDate(w.review, w.t);
         return '<div class="wrow">' +
           '<input class="word-select" type="checkbox" aria-label="选择 ' + esc(w.w) + ' 加入本轮背词"' +
           (markedWordSelection.has(String(w.w).toLowerCase()) ? ' checked' : '') +
@@ -2216,7 +2319,8 @@
           '<div class="grow" style="min-width:0"><div class="wh"><b>' + esc(w.w) + '</b>' +
           (w.ph ? '<span class="small dim">' + esc(w.ph) + '</span>' : '') + '</div>' +
           '<div class="small" style="margin-top:2px">' + esc(w.d || '—') + '</div>' +
-          '<div class="small dim" style="margin-top:3px">' + esc(w.src || '') + (w.t ? ' · ' + new Date(w.t).toLocaleDateString('zh-CN') : '') + '</div></div>' +
+          '<div class="small dim" style="margin-top:3px">' + esc(w.src || '') + (w.t ? ' · ' + new Date(w.t).toLocaleDateString('zh-CN') : '') +
+          ' · 复习 ' + esc(nextReviewDate <= day ? '已到期' : nextReviewDate) + '</div></div>' +
           '<div class="wacts">' +
           '<button class="btn sm ghost" onclick="DESK.say(\'' + esc(w.w).replace(/'/g, "\\'") + '\')" title="朗读">🔊</button>' +
           '<button class="btn sm ghost ' + (w.c === 'y' ? 'acc' : '') + '" onclick="DESK.wordColor(' + i + ',\'y\')">黄</button>' +
@@ -2837,7 +2941,7 @@
   /* 合并两份数据：同一题以时间更新的为准，单词取并集，记录取较大值 */
   function mergeInto(base, add) {
     const out = Object.assign({}, base);
-    ['qs', 'pts', 'fav', 'write', 'wrong', 'papers'].forEach(k => {
+    ['qs', 'pts', 'fav', 'write', 'wrong', 'papers', 'questionReview'].forEach(k => {
       const A = Object.assign({}, out[k] || {}), B = (add && add[k]) || {};
       Object.keys(B).forEach(id => {
         const a = A[id], b = B[id];
@@ -2847,7 +2951,7 @@
       });
       out[k] = A;
     });
-    const seen = {};
+    const seen = Object.create(null);
     (out.words || []).forEach(w => { seen[String(w.w).toLowerCase()] = w; });
     ((add && add.words) || []).forEach(w => {
       const k = String(w.w).toLowerCase();
@@ -2855,6 +2959,7 @@
       if (!old) { seen[k] = w; return; }
       if (!old.d && w.d) old.d = w.d;
       if (w.t && (!old.t || w.t < old.t)) old.t = w.t;
+      if (w.review && (w.review.ts || 0) >= (old.review?.ts || 0)) old.review = w.review;
     });
     out.words = Object.keys(seen).map(k => seen[k]);
     const runs = (out.runs || []).concat((add && add.runs) || []);
@@ -2963,7 +3068,7 @@
   /* ================= 背词练习 ================= */
   const WORD_ROUND_SIZE = 12;
   const WORD_DECK_LABELS = {
-    core: '四级重点词', all: '全部标记', y: '黄标待背', r: '红标易错', selected: '我的选词', retry: '重练本轮错词',
+    core: '四级重点词', all: '全部标记', y: '黄标待背', r: '红标易错', selected: '我的选词', retry: '重练本轮错词', due: '单词到期复习',
   };
   const markedWordSelection = new Set();
   let coreWordDeck = null;
@@ -3026,6 +3131,11 @@
   }
 
   function reviewWords(source = 'all') {
+    if (source === 'due') {
+      const due = dueReviews(wordReviews()).slice(0, WORD_ROUND_SIZE).map(item => wordStudyEntry(item.word));
+      if (!due.length) return toast('今天没有到期单词');
+      return startWordRound(due, source);
+    }
     const all = S.words || [];
     const core = getCoreWords();
     let pool = core;
@@ -3071,6 +3181,14 @@
     card.result = correct;
     if (correct) wordQuiz.correct++;
     else wordQuiz.misses.push(card.word);
+    if (wordQuiz.source === 'due') {
+      const saved = S.words.find(item => item.w.trim().toLowerCase() === card.word.key);
+      if (saved) {
+        saved.review = nextReview(saved.review, correct);
+        card.review = saved.review;
+        save();
+      }
+    }
     render();
     document.getElementById('word-study-next')?.focus();
   }
@@ -3099,12 +3217,16 @@
     let h = '<div class="wrap word-study"><div class="word-study-top"><span class="small mono">' + label + '</span>' +
       '<button class="btn sm ghost" type="button" onclick="DESK.wordQuizExit()">返回单词本</button></div>';
     if (study.complete) {
+      const due = study.source === 'due';
+      const left = due ? dueReviews(wordReviews()).length : 0;
       return h + '<section class="card word-study-card word-study-summary"><h1 id="word-study-term" tabindex="-1">本轮完成</h1>' +
         '<div class="word-study-score"><strong>' + study.correct + '<small> / ' + total + '</small></strong><span>记住 ' + study.correct + ' 词 · 待复习 ' + study.misses.length + ' 词</span></div>' +
         (study.misses.length ? '<ul class="word-study-misses">' + study.misses.map(word => '<li lang="en">' + esc(word.word) + '</li>').join('') + '</ul>' : '') +
         '<div class="word-study-actions">' +
         (study.misses.length ? '<button class="btn pri" type="button" onclick="DESK.wordQuizRetry()">重练本轮错词</button>' : '') +
-        (study.source !== 'retry' ? '<button class="btn ghost" type="button" onclick="DESK.reviewWords(\'' + study.source + '\')">再练一轮</button>' : '') +
+        (due ? (left ? '<button class="btn ghost" type="button" onclick="DESK.reviewWords(\'due\')">继续复习 · ' + left + ' 词</button>' : '') +
+          '<button class="btn ghost" type="button" onclick="DESK.wordQuizExit(\'desk\')">回到今日推荐</button>' :
+          study.source !== 'retry' ? '<button class="btn ghost" type="button" onclick="DESK.reviewWords(\'' + study.source + '\')">再练一轮</button>' : '') +
         '</div></section></div>';
     }
     const card = currentWordCard();
@@ -3124,6 +3246,7 @@
       }).join('') + '</div>';
     }
     if (card.result !== undefined || card.revealed) h += wordStudyAnswerHTML(card);
+    if (study.source === 'due' && card.result !== undefined) h += nextReviewHTML(card.review);
     h += '<div class="word-study-actions">';
     if (card.result !== undefined) {
       h += '<button id="word-study-next" class="btn pri" type="button" onclick="DESK.wordQuizNext()">' +
@@ -3144,9 +3267,11 @@
     const all = ids.map(id => QMAP[id]).filter(Boolean);
     const kinds = ['all', 'L', 'C', 'M', 'R'];
     const list = wrongFilter === 'all' ? all : all.filter(q => q.k === wrongFilter);
+    const due = dueReviews(questionReviews()).length;
 
     let h = '<div class="wrap"><div style="margin-top:22px" class="row wrap"><div class="grow"><h1>错题本</h1>' +
-      '<div class="small" style="margin-top:6px">错一次就进来。重做对了会自动移出——错题本是“还没通”的清单，不是荣誉墙。</div></div>' +
+      '<div class="small" style="margin-top:6px">答错的题会加入复习。重做答对后，仍会按计划再次出现。</div></div>' +
+      (due ? '<button class="btn sm pri" type="button" onclick="DESK.reviewDueQuestions()">今日到期 · ' + due + ' 题</button>' : '') +
       (all.length ? '<button class="btn pri" onclick="DESK.startSetup(\'wrong\',10)">重练 10 题</button>' : '') + '</div>';
 
     h += '<div class="row wrap" style="margin:16px 0 4px;gap:7px">' + kinds.map(k =>
@@ -3786,6 +3911,7 @@
     exportWords: exportWords,
     copyWords: copyWords,
     reviewWords: reviewWords,
+    reviewDueQuestions: reviewDueQuestions,
     toggleWordSelection: toggleWordSelection,
     wordQuizAnswer: wordQuizAnswer,
     wordQuizRecall: wordQuizRecall,
@@ -3802,7 +3928,7 @@
       if (saveWord(card.word.word, 'r', card.word.definition)) { card.marked = true; render(); }
     },
     wordQuizRetry() { if (wordQuiz?.complete && wordQuiz.misses.length) startWordRound(wordQuiz.misses, 'retry'); },
-    wordQuizExit() { wordQuiz = null; closePanel(); go('words'); },
+    wordQuizExit(to) { wordQuiz = null; closePanel(); go(to === 'desk' ? 'desk' : 'words'); },
     say: say,
     closePanel: closePanel,
     exportSession() { download('四级训练复盘 ' + today() + '.md', mdSession()); },
@@ -3871,6 +3997,7 @@
 
   /* 计时 */
   setInterval(() => {
+    if (view === 'desk' && homeReviewDay !== today()) render();
     const c = document.getElementById('clock');
     if (c && sess && !sess.done) c.textContent = fmtDur(Date.now() - sess.t0);
   }, 1000);
