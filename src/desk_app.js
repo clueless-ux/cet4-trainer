@@ -9,6 +9,7 @@
   const MOCKS = DAT.mocks || {};       // 模考卷
   const UN = DAT.units;
   const LISTENING = DAT.listeningTranscripts || {};
+  const LAB_AUDIO = DAT.listeningLab || [];
   const PTS = DAT.points;
   const VAULT = DAT.vault || { total: 0, byDir: {} };
   const ALLQ = QS.concat(MQ);
@@ -123,7 +124,7 @@
   };
   let S;
   function blankStore() {
-    return { v: 1, qs: {}, pts: {}, runs: [], days: {}, fav: {}, write: {}, wrong: {}, questionReview: {}, words: [], papers: {}, tapDict: false, tapTip: 0, created: Date.now() };
+    return { v: 1, qs: {}, pts: {}, runs: [], days: {}, fav: {}, write: {}, wrong: {}, questionReview: {}, words: [], papers: {}, labListened: {}, tapDict: false, tapTip: 0, created: Date.now() };
   }
   function load() {
     try {
@@ -408,8 +409,10 @@
   let wrongFilter = 'all';
   let settingsReturn = 'desk';
   let homeReviewDay = '';
+  let listeningLab = null;
 
   function go(v) {
+    if (v === 'listening' && v === view) return;
     if (v !== view && document.getElementById('wpanel')?.classList.contains('on')) closePanel();
     if (v === 'settings' && view !== 'settings') settingsReturn = view;
     view = v;
@@ -447,6 +450,7 @@
   const NAV = [
     ['desk', 'Overview', '工作台', 'desk'],
     ['train', 'Practice', '训练', 'train'],
+    ['listening', 'Listening Lab', '听力精练', 'audio'],
     ['write', 'Writing & Translation', '写作翻译', 'write'],
     ['brain', 'Skill Map', '考点地图', 'brain'],
     ['wrong', 'Review', '错题本', 'wrong'],
@@ -469,14 +473,14 @@
       '<button type="button" class="brand" onclick="DESK.go(\'desk\')"><span class="logo" aria-hidden="true">E</span>' +
       '<span><b lang="en">CET-4 Studio</b><span class="brand-sub">英语四级训练台</span></span></button>' +
       '<nav class="rail-nav" aria-label="工作台导航"><div class="nav-sep" lang="en">Study</div>' +
-      NAV.slice(0, 4).map(item => navButton(item, false)).join('') +
-      '<div class="nav-sep" lang="en">Library</div>' + NAV.slice(4).map(item => navButton(item, false)).join('') + '</nav>' +
+      NAV.slice(0, 5).map(item => navButton(item, false)).join('') +
+      '<div class="nav-sep" lang="en">Library</div>' + NAV.slice(5).map(item => navButton(item, false)).join('') + '</nav>' +
       '<div class="rail-foot"><span class="rail-foot-dot" aria-hidden="true"></span><span lang="en">Offline question bank</span>' +
       '<div>' + Object.keys(PP).length + ' 套真题 · ' + PTS.length + ' 个考点</div></div></aside>';
   }
 
   function mobileNav() {
-    const items = [...NAV.slice(0, 2), NAV[NAV.length - 1], ...NAV.slice(2, -1)];
+    const items = [...NAV.slice(0, 3), NAV[NAV.length - 1], ...NAV.slice(3, -1)];
     return '<nav class="mobilenav" aria-label="工作台导航">' + items.map(item => navButton(item, true)).join('') + '</nav>';
   }
 
@@ -719,6 +723,10 @@
       h += '<div class="desk-panel-note small">完成练习后，这里会列出优先复习的考点。</div>';
     }
     h += '</section>';
+
+    h += '<section class="card desk-panel"><div class="desk-panel-head"><h2><span lang="en">Listening Lab</span><small>听力精练</small></h2>' +
+      '<button class="btn sm ghost" onclick="DESK.go(\'listening\')">打开音频库' + svg(IC.arrow) + '</button></div>' +
+      '<div class="desk-panel-note small">听完新闻简讯、对话或播客，再逐句重听和拆解。</div></section>';
 
     h += '<section class="card desk-vault"><div class="desk-vault-icon">' + svg(IC.vault) + '</div>' +
       '<h2><span lang="en">Obsidian Vault</span><small>脑库</small></h2><p>导出 Markdown 复盘，放进 <code>04-复盘/</code>，串起真题和考点。</p>' +
@@ -2941,7 +2949,7 @@
   /* 合并两份数据：同一题以时间更新的为准，单词取并集，记录取较大值 */
   function mergeInto(base, add) {
     const out = Object.assign({}, base);
-    ['qs', 'pts', 'fav', 'write', 'wrong', 'papers', 'questionReview'].forEach(k => {
+    ['qs', 'pts', 'fav', 'write', 'wrong', 'papers', 'questionReview', 'labListened'].forEach(k => {
       const A = Object.assign({}, out[k] || {}), B = (add && add[k]) || {};
       Object.keys(B).forEach(id => {
         const a = A[id], b = B[id];
@@ -3727,6 +3735,8 @@
   }
 
   function render() {
+    listeningLab?.destroy();
+    listeningLab = null;
     studyFlow?.destroy();
     studyFlow = null;
     pointGraph?.destroy();
@@ -3734,11 +3744,12 @@
     const crumbs = {
       desk: '工作台', train: '训练', run: sess && sess.exam ? '套卷模考' : '训练中',
       paperReview: '逐题解析', brain: '考点地图', wrong: '错题本', words: '单词本',
-      stats: '数据', vault: '脑库连接', write: '写作翻译', settings: '设置',
+      stats: '数据', vault: '脑库连接', write: '写作翻译', settings: '设置', listening: '听力精练',
     };
     let body = '';
     if (view === 'desk') body = viewDesk();
     else if (view === 'train') body = viewTrain();
+    else if (view === 'listening') body = '<div id="listening-lab" class="wrap listening-lab"></div>';
     else if (view === 'run') body = viewRun();
     else if (view === 'paperReview') body = viewPaperReview();
     else if (view === 'brain') body = viewBrain();
@@ -3776,6 +3787,15 @@
     restoreListeningPlayer();
     if (view === 'desk') { drawStudyGraph(); mountStudyFlow(); }
     if (view === 'brain') mountBrainGraph();
+    if (view === 'listening') {
+      const root = document.getElementById('listening-lab');
+      if (root && LAB_AUDIO.length) listeningLab = window.mountListeningLab(root, LAB_AUDIO, {
+        completed: S.labListened, selected: S.labClip, rate: S.labRate,
+        onSelect(id) { S.labClip = id; save(); },
+        onRate(rate) { S.labRate = rate; save(); },
+        onComplete(id) { (S.labListened ||= {})[id] = { ts: Date.now() }; save(); },
+      });
+    }
     const currentTab = document.querySelector('.mobilenav [aria-current="page"]');
     if (currentTab) {
       const nav = currentTab.parentElement;

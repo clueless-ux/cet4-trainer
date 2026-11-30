@@ -1,0 +1,123 @@
+[
+  {
+    "id": "library-after-dark",
+    "title": "The Library After Dark",
+    "titleZh": "图书馆延时开放",
+    "format": "Campus Bulletin",
+    "level": "基础",
+    "focus": "听时间变化、开放条件与例外",
+    "lines": [
+      {"en": "Good evening, and welcome to our campus bulletin on the library's extended opening hours during the exam period.", "zh": "晚上好，欢迎收听校园简讯。本期关注图书馆在考试期间延长开放时间的安排。"},
+      {"en": "From next Monday, students will be able to use the ground floor until midnight, although the upper floors will still close at ten.", "zh": "从下周一开始，学生可以使用一层到午夜，不过楼上各层仍会在晚上十点关闭。"},
+      {"en": "The extra hours were introduced after a student survey showed that many commuters could not reach campus until late in the evening.", "zh": "此前的一次学生调查显示，许多通勤学生晚上很晚才能到校，于是图书馆增加了开放时段。"},
+      {"en": "Anyone who wants to stay after ten will need to show a student card at the side entrance.", "zh": "晚上十点后想继续留在馆内的人，需要在侧门出示学生证。"},
+      {"en": "The printers and the group study rooms will close at their usual times.", "zh": "打印机服务和小组学习室仍按平时的时间关闭。"},
+      {"en": "The university says it will keep the new hours next term if enough students use them.", "zh": "校方表示，如果使用延时时段的学生足够多，下学期就会保留这一安排。"}
+    ],
+    "sentences": [
+      {"line": 1, "title": "先听懂主安排，再辨认例外", "parts": [["From next Monday", "起始时间"], ["students will be able to use the ground floor until midnight", "主句：一层可用到午夜"], ["although the upper floors will still close at ten", "让步从句：楼上仍十点关闭"]], "note": "although 后的信息不会推翻主句。听到两个截止时间时，把它们分别和 ground floor、upper floors 配对。"},
+      {"line": 2, "title": "分清三层关系：政策、调查、结果", "parts": [["The extra hours were introduced", "主句：增设延时时段"], ["after a student survey showed", "时间从句：调查显示之后"], ["that many commuters could not reach campus until late in the evening", "宾语从句：调查显示的内容"]], "note": "were introduced 是政策本身，showed 后面才是理由。could not reach ... until 表示「到……才到得了」。"}
+    ],
+    "grammar": [
+      {"title": "让步从句 · although", "pattern": "主句 + although + 完整从句", "example": "The ground floor stays open late, although the upper floors close at ten.", "note": "两部分同时为真。although 引出例外或反差，后面仍然需要主语和谓语。"},
+      {"title": "条件从句 · if", "pattern": "主句用 will + 动词原形，if 从句用一般现在时", "example": "The library will keep the new hours if enough students use them.", "note": "use 用一般现在时表达未来的条件。句中的 them 指 the new hours。"}
+    ]
+  },
+  {
+    "id": "bring-a-bottle",
+    "title": "Bring a Bottle",
+    "titleZh": "社区增设直饮水站",
+    "format": "Local News",
+    "level": "四级",
+    "focus": "区分试点结果、扩建计划和实际限制",
+    "lines": [
+      {"en": "In local news, a town council has announced plans to install free water refill stations at its busiest bus stops.", "zh": "本地新闻方面，某镇议会宣布计划在客流量最大的公交站设立免费饮水补给站。"},
+      {"en": "The decision follows a three-month trial during which two stations dispensed more than eight thousand litres of drinking water.", "zh": "这一决定是在为期三个月的试点之后作出的。试点期间，两个站点累计供应了八千多升饮用水。"},
+      {"en": "Officials had expected most users to be cyclists, but the trial showed that bus passengers used the stations more often.", "zh": "官员们原本预计，使用者大多会是骑行者，但试点显示，公交乘客使用得更频繁。"},
+      {"en": "Rather than replacing every water fountain at once, the council will start with six stops that have no public drinking water nearby.", "zh": "议会会先从附近没有公共饮用水的六个公交站做起，而不是一次更换所有饮水设施。"},
+      {"en": "The stations will be checked each morning to make sure the water supply stays clean.", "zh": "每天早上都会检查各站点，确保供水清洁。"},
+      {"en": "Passengers are asked to bring their own bottles, since the machines will not provide cups.", "zh": "乘客需要自带水瓶，因为机器不提供杯子。"}
+    ],
+    "sentences": [
+      {"line": 1, "title": "找出时间框架和试点结果", "parts": [["The decision follows a three-month trial", "主句：决定是在试点之后作出的"], ["during which", "在这个试点期间"], ["two stations dispensed more than eight thousand litres of drinking water", "定语从句：试点期间发生的事"]], "note": "which 指前面的 trial。more than 修饰供水量，eight thousand litres 指水的体积，不是人数或使用次数。"},
+      {"line": 3, "title": "听出「舍弃的方案」与「实际计划」", "parts": [["Rather than replacing every water fountain at once", "舍弃的方案：一次全部更换"], ["the council will start with six stops", "核心计划：从六站开始"], ["that have no public drinking water nearby", "定语从句：说明先选哪些站"]], "note": "决定通常落在主句 will start 后面；第一处动作 replacing 只是方案对照。"}
+    ],
+    "grammar": [
+      {"title": "过去完成时 · had expected", "pattern": "had + 过去分词", "example": "Officials had expected cyclists to be the main users, but the trial showed a different pattern.", "note": "原先的预期早于试点结果。听到 had expected 和 but 时，要区分预期与实际。"},
+      {"title": "介词 + 关系代词 · during which", "pattern": "时间或活动名词 + during which + 从句", "example": "The trial lasted three months, during which two stations supplied drinking water.", "note": "during which 可理解成 during that period。关系代词的指代应回到前面的试点期。"}
+    ]
+  },
+  {
+    "id": "late-shuttle",
+    "title": "The Late Shuttle",
+    "titleZh": "夜班校车怎么坐",
+    "format": "Campus Dialogue",
+    "level": "基础",
+    "focus": "听清问题、时间与最终解决方案",
+    "lines": [
+      {"speaker": "Student", "en": "Excuse me, is the shuttle that leaves at nine fifteen still stopping at the east gate tonight?", "zh": "请问，今晚九点十五分出发的校车还会在东门停吗？"},
+      {"speaker": "Staff", "en": "Only the earlier shuttle stops there; the late one leaves from the sports centre because the road by the east gate is being repaired.", "zh": "只有较早的一班停东门，晚班车从体育中心出发，因为东门旁边的路正在维修。"},
+      {"speaker": "Student", "en": "I finish work at nine, so I'm worried that I won't get to the sports centre in time.", "zh": "我九点下班，所以担心来不及到体育中心。"},
+      {"speaker": "Staff", "en": "If you take the footpath behind the science building, the walk should take less than ten minutes.", "zh": "如果你走理科楼后面的小路，应该不到十分钟就能走到。"},
+      {"speaker": "Student", "en": "Do I need to book a seat, or can I just show my student card when I get on?", "zh": "我需要预订座位吗，还是上车时出示学生证就行？"},
+      {"speaker": "Staff", "en": "Just have your student card ready, since they only ask passengers to book seats on Friday evenings.", "zh": "准备好学生证就行，因为只有周五晚上才要求乘客订座。"}
+    ],
+    "sentences": [
+      {"line": 0, "title": "问句中的定语从句", "parts": [["is the shuttle", "一般疑问句的开头"], ["that leaves at nine fifteen", "定语从句：哪一班校车"], ["still stopping at the east gate tonight", "实际要问的事：是否还在东门停"]], "note": "九点十五分是用来识别班次的。问话的重点是停靠地点是否变化。"},
+      {"line": 1, "title": "原因从句里的进行时被动语态", "parts": [["Only the earlier shuttle stops there", "对照：只有早班停东门"], ["the late one leaves from the sports centre", "主句：晚班从体育中心出发"], ["because the road by the east gate is being repaired", "原因：东门附近的路正在维修"]], "note": "The late one 中的 one 指 shuttle。by the east gate 修饰 road，is being repaired 才是谓语。"}
+    ],
+    "grammar": [
+      {"title": "现在进行时被动 · is being repaired", "pattern": "am / is / are + being + 过去分词", "example": "The road by the east gate is being repaired.", "note": "动作正在发生，主语 road 是维修的对象。听见 being 可以和表示一般状态的 is repaired 区分。"},
+      {"title": "上车时 · when I get on", "pattern": "主句 + when + 一般现在时从句", "example": "Can I show my student card when I get on?", "note": "谈即将发生的动作，when 从句里仍用 get on。show 是出示卡片，book 是提前订座。"}
+    ]
+  },
+  {
+    "id": "cooler-streets",
+    "title": "Finding a Cooler Street",
+    "titleZh": "为什么有些街道更凉快",
+    "format": "Science Explainer",
+    "level": "四级",
+    "focus": "抓住原因、对比与条件",
+    "reference": "https://www.epa.gov/heatislands/using-trees-and-vegetation-reduce-heat-islands",
+    "lines": [
+      {"en": "On a hot afternoon, two streets in the same neighbourhood can feel very different.", "zh": "在炎热的下午，即使是同一个街区，两条街给人的体感也可能很不一样。"},
+      {"en": "A tree-lined street often feels cooler because leaves block some of the sunlight that would otherwise reach the pavement.", "zh": "有树荫的街道往往感觉更凉爽，因为树叶挡住了一部分原本会照到路面上的阳光。"},
+      {"en": "The shade matters even when the air temperature does not change much, because people receive less direct heat from the sun.", "zh": "即使气温变化不大，树荫仍有作用，因为人们受到的阳光直接照射减少了。"},
+      {"en": "Meanwhile, exposed surfaces can absorb heat during the day and release some of it after sunset.", "zh": "与此同时，无遮蔽的表面可以在白天吸收热量，并在日落后释放其中一部分。"},
+      {"en": "What makes a route comfortable is not simply how many trees it has, but whether those trees shade the pavement when people actually use it.", "zh": "一条路线走起来是否舒服，除了树的数量，还取决于人在走这条路的时候，树荫是否正好能遮住路面。"},
+      {"en": "That is why planners may look at the same walking route in both the morning and the afternoon before deciding where to plant trees.", "zh": "因此，规划者在决定在哪里种树前，可能会在上午和下午分别观察同一条步行路线。"}
+    ],
+    "sentences": [
+      {"line": 2, "title": "区分让步条件和真正原因", "parts": [["The shade matters", "主句：树荫有用"], ["even when the air temperature does not change much", "让步性的时间从句：即使气温变化不大"], ["because people receive less direct heat from the sun", "原因从句：人受到的直接照射减少"]], "note": "even when 后解释在什么情况下结论仍成立，because 后才回答为什么。"},
+      {"line": 4, "title": "长主语后再等对照重点", "parts": [["What makes a route comfortable", "主语从句：让路线走起来舒服的因素"], ["is not simply how many trees it has", "第一项：树的数量"], ["but whether those trees shade the pavement when people actually use it", "第二项：使用时能不能给路面遮阳"]], "note": "not simply ... but ... 把重点推进到实际遮阳效果。最后的 when 从句限定遮阳需要发生的时间。"}
+    ],
+    "grammar": [
+      {"title": "what 引导的主语从句", "pattern": "What + 谓语 + 其他成分 + 主句谓语", "example": "What makes a route comfortable depends on the time of day.", "note": "What makes a route comfortable 整体是主语。这里 what 相当于「……的因素」。"},
+      {"title": "before + 动名词", "pattern": "before + 动词 -ing 形式", "example": "Planners may observe the route before deciding where to plant trees.", "note": "deciding 的逻辑主语是 planners。before 表明先观察、后决定。"}
+    ]
+  },
+  {
+    "id": "quiet-twenty",
+    "title": "Twenty Quiet Minutes",
+    "titleZh": "二十分钟的专注练习",
+    "format": "Study Podcast",
+    "level": "进阶",
+    "focus": "理解说话人的态度变化与建议",
+    "lines": [
+      {"en": "I used to think that a good study session had to last at least an hour.", "zh": "我以前觉得，一次像样的学习至少得坚持一个小时。"},
+      {"en": "But on busy days, waiting for an hour of free time meant that I often did not start at all.", "zh": "但忙的时候，等一个小时的空闲时间，往往意味着我根本不会开始。"},
+      {"en": "What helped me was choosing one small task that I could finish in twenty minutes, such as reviewing a short passage or correcting two mistakes.", "zh": "对我有帮助的是选一项二十分钟内能做完的小任务，比如复习一篇短文，或订正两处错误。"},
+      {"en": "Once I knew exactly what I wanted to complete, I found it easier to put my phone away and get started.", "zh": "一旦明确了自己要完成什么，我就发现放下手机、开始做事容易多了。"},
+      {"en": "A longer session can still be useful, especially if you need time to write a full essay.", "zh": "较长的学习时段依然有用，尤其是需要写完整一篇作文的时候。"},
+      {"en": "My point is that a short session with a clear goal is worth trying when your schedule is crowded.", "zh": "我的意思是，日程很满时，一次目标明确的短时学习值得试试。"}
+    ],
+    "sentences": [
+      {"line": 2, "title": "先找「有帮助的办法」，再听例子", "parts": [["What helped me", "主语从句：对我有帮助的事"], ["was choosing one small task", "主要信息：选择一个小任务"], ["that I could finish in twenty minutes", "定语从句：限定任务规模"], ["such as reviewing a short passage or correcting two mistakes", "例子：复习短文或订正两处错误"]], "note": "such as 引出的两个动作只是举例。主张是挑一个能在限定时间内完成的小任务。"},
+      {"line": 3, "title": "区分 what 从句和形式宾语 it", "parts": [["Once I knew exactly", "时间从句开头：一旦明确"], ["what I wanted to complete", "宾语从句：明确什么"], ["I found it easier", "主句骨架：我发现更容易了"], ["to put my phone away and get started", "真正的宾语：放下手机并开始"]], "note": "what 从句依附于 knew。后面的 it 是形式宾语，真正评价的是两个并列的不定式动作。"}
+    ],
+    "grammar": [
+      {"title": "过去常态 · used to", "pattern": "used to + 动词原形", "example": "I used to think that I needed an hour to study.", "note": "它表明这是过去的看法，为后文的转折作铺垫。used to think 与 be used to thinking（习惯于这样想）含义不同。"},
+      {"title": "形式宾语 · find it easier to", "pattern": "find + it + 形容词 + to do", "example": "I found it easier to start once I had a clear goal.", "note": "it 用来占住宾语位置，to start 才是实际被评价的动作。easier 是对这个动作的评价。"}
+    ]
+  }
+]
